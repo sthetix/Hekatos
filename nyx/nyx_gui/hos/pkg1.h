@@ -75,7 +75,6 @@ typedef struct _pkg1_id_t
 {
 	const char *id;
 	u16 mkey;
-	u16 fuses;
 	u16 tsec_off;
 	u32 pkg11_off;
 	u32 secmon_base;

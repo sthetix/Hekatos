@@ -6,8 +6,18 @@ Hekatos follows original hekate by CTCaer. The intended functional additions are
 
 1. The `ofw=1` launch option.
 2. Separate 4GB and 8GB release packages, including activation of the existing upstream forced-8GB configuration.
+3. Hekatos branding and release artwork.
+4. The `Lockpick_RCM_Pro` payload pairing in Nyx and the INI templates.
 
 Keep upstream structure, boot behavior, SDRAM tables, Minerva, Nyx, and modules unless a specific change is approved. Hekatos naming and release artwork are presentation customizations, not additional boot features. Preserve original hekate credits and identify Hekatos as an unofficial fork.
+
+Three additions from earlier Hekatos builds are **not** part of the intended scope and must not be re-applied on the next upstream update:
+
+- The Nyx warmboot extractor (`gui_warmboot.*`, `warmboot_tools.*`).
+- The custom `pkg1_id_t.fuses` field and its table column.
+- The silent BIS keygen path (`hos_bis_keygen_silent`).
+
+They are dead or redundant: the warmboot extractor has no menu entry, and key extraction is covered by `Lockpick_RCM_Pro`. They have been removed from the source. Builds made before that cleanup are left as-is; do not reintroduce the patches.
 
 This guide describes the intended update scope. It does not mean every existing source difference has already been reverted.
 
@@ -16,16 +26,24 @@ This guide describes the intended update scope. It does not mean every existing 
 - Compare the new upstream source with the current Hekatos source.
 - Preserve the OFW handler and 4GB/8GB release wiring described below.
 - Keep upstream firmware support and bundled binary assets aligned with the same official release.
-- Do not carry additional feature patches forward automatically. Existing warmboot extractor code, custom `pkg1_id_t.fuses` fields, and silent BIS keygen changes are outside the intended scope; any source cleanup requires separate approval.
+- Do not carry additional feature patches forward automatically. The warmboot extractor, custom `pkg1_id_t.fuses` field, and silent BIS keygen must not be re-applied; see the scope section above.
+- Build with devkitARM, not devkitA64. The toolchain must be on `PATH`, for example `export DEVKITARM=/opt/devkitpro/devkitARM` and `export PATH=$DEVKITARM/bin:$PATH`.
 - Do not build, test, package, commit, or push without explicit user authorization.
 
-## Update Script Status
+## Update Workflow
 
-Do not assume `update_hekate.py` implements this guide.
+There is no supported update script.
 
-The current script copies upstream folders and applies OFW, branding, Lockpick_RCM_Pro, and warmboot-related patches. It does not reapply the complete 8GB flag wiring. Its extra patches do not match the intended functional scope above.
+`update_hekate.py` was obsolete and has been deleted; do not recreate it. It replaced whole folders from upstream, which dropped the loader-side `CONFIG_DRAM_8GB` wiring, removed Nyx code that Hekatos keeps, applied the old `hekate-ext` branding, and never touched the `extras/` assets.
 
-Review and obtain approval for script changes before using it as the update workflow. Updating this guide does not modify the script.
+Use this document as the only reference. The repeatable sequence is:
+
+1. Compare the Hekatos tree with the matching upstream tag, file by file, ignoring CRLF differences.
+2. Classify every difference as intended (listed in this guide) or as an upstream change that still needs to be applied.
+3. Apply the upstream changes and keep only the intended patches.
+4. Refresh the `extras/` assets from the matching official release ZIP and compare hashes.
+5. Bump `Versions.inc` and the version string in `bootloader/main.c`.
+6. Build and package as described at the end of this guide.
 
 ## Required Functional Changes
 
@@ -106,6 +124,28 @@ Preserve the existing upstream behavior:
 
 Regression confirmed on 2026-10-22: both flags previously remained zero even in the 8GB package. Upgraded hardware retaining a 4GB fuse ID therefore did not activate forced 8GB configuration. After fixing the loader and bootloader wiring, the user reported that the affected tester confirmed it works. This feedback covers that device, not every RAM model.
 
+### Hekatos Branding
+
+Presentation only. Keep these aligned with the Hekatos release:
+
+| File | Change to preserve |
+|---|---|
+| `bootloader/main.c` | `menu_top` title |
+| `bootloader/gfx/logos.c` | Hekatos boot logo data |
+| `nyx/nyx_gui/frontend/gui.c` | Button label, tagline, and version prefix |
+| `README.md` | Fork description, upstream credit, repository link |
+| `bootlogo/`, `images/preview.png` | Release artwork |
+
+### Lockpick_RCM_Pro Pairing
+
+Hekatos is paired with `Lockpick_RCM_Pro.bin` instead of upstream `Lockpick_RCM.bin`:
+
+| File | Change to preserve |
+|---|---|
+| `nyx/nyx_gui/frontend/gui_info.c` | Payload name and missing-payload warning |
+| `res/hekate_ipl_template.ini` | `[Lockpick RCM]` payload entry |
+| `res/patches_template.ini` | `[Lockpick_RCM_Pro]` entry |
+
 ## Release Packaging and Official Assets
 
 Preserve the existing `release-4gb`, `release-8gb`, and `release` targets. Each variant's release target performs a clean build. Each package must contain the matching variant as both `payload.bin` and `bootloader/update.bin`, together with its required bootloader files.
@@ -131,6 +171,8 @@ Read-only source review:
 - Confirm both Makefiles define the selected DRAM mode.
 - Confirm both bootloader and loader initialize the reserved flag conditionally.
 - Confirm the flag still reaches RAM initialization and Nyx.
+- Confirm the Hekatos branding and `Lockpick_RCM_Pro` references are intact.
+- Confirm the warmboot extractor, `pkg1_id_t.fuses` field, and silent BIS keygen were not carried forward.
 - Confirm package names and contents match their selected variant.
 - Review every other upstream difference instead of assuming it is required.
 
